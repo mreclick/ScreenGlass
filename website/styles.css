@@ -1034,6 +1034,40 @@ main {
   font-size: 13.5px;
   color: var(--text-dim);
 }
+.dl-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 11px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  font-size: 13.5px;
+  font-weight: 600;
+  text-decoration: none;
+  vertical-align: middle;
+  transition: background 0.25s ease, color 0.25s ease;
+}
+.dl-count:hover {
+  background: var(--accent);
+  color: #fff;
+}
+.dl-count-sep {
+  margin: 0 6px;
+}
+.dl-badge {
+  margin: 0 0 12px;
+  padding: 3px 11px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.dl-badge.hidden {
+  display: none;
+}
 
 .vt-card {
   display: flex;

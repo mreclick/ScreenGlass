@@ -244,7 +244,29 @@ async function fetchRelease() {
     name: asset.name,
     url: asset.browser_download_url,
     size: asset.size,
+    downloads: Number(asset.download_count) || 0,
   }));
+
+  // Total downloads across every published release (GitHub asset counters).
+  let totalDownloads = 0;
+  let releaseCount = 0;
+  try {
+    const allRes = await fetch(
+      "https://api.github.com/repos/mreclick/ScreenGlass/releases?per_page=100",
+      { headers, signal: AbortSignal.timeout(8000) }
+    );
+    if (allRes.ok) {
+      const all = await allRes.json();
+      if (Array.isArray(all)) {
+        releaseCount = all.length;
+        for (const r of all) {
+          for (const asset of r.assets || []) totalDownloads += Number(asset.download_count) || 0;
+        }
+      }
+    }
+  } catch (_) {
+    /* counter stays 0; front-end hides the badge */
+  }
 
   let windowsHash = "";
   const sums = (rel.assets || []).find((asset) => asset.name === "SHA256SUMS.txt");
@@ -273,6 +295,8 @@ async function fetchRelease() {
     htmlUrl: rel.html_url || "https://github.com/mreclick/ScreenGlass/releases/latest",
     windowsHash,
     assets,
+    totalDownloads,
+    releaseCount,
   };
   releaseCache = { at: Date.now(), data };
   return data;

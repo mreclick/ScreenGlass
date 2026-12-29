@@ -34,7 +34,7 @@ html, body {
   cursor: crosshair;
 }
 
-body.tool-pen, body.tool-arrow, body.tool-text { cursor: crosshair; }
+body.tool-pen, body.tool-arrow, body.tool-rect, body.tool-text { cursor: crosshair; }
 body.tool-select.moving { cursor: move; }
 body.tool-select.nwse { cursor: nwse-resize; }
 body.tool-select.nesw { cursor: nesw-resize; }

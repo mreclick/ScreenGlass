@@ -415,6 +415,24 @@
       setLink("dl-linux-deb", assetByName(assets, /Linux.*\.deb$/i), latest);
       setLink("dl-linux-rpm", assetByName(assets, /Linux.*\.rpm$/i), latest);
 
+      // Download counters straight from GitHub release assets (download_count).
+      const fmtCount = (n) => Number(n || 0).toLocaleString("en-US");
+      const total = rel.totalDownloads || assets.reduce((s, a) => s + (Number(a.downloads) || 0), 0);
+      if (total > 0) {
+        const value = $("dl-count-value");
+        if (value) value.textContent = fmtCount(total);
+        else if ($("dl-count")) $("dl-count").textContent = `${fmtCount(total)} downloads on GitHub`;
+      }
+      const setBadge = (id, sum) => {
+        const el = $(id);
+        if (!el || !(sum > 0)) return;
+        el.textContent = `${fmtCount(sum)} downloads`;
+        el.classList.remove("hidden");
+      };
+      setBadge("dl-win-count", assets.filter((a) => /Windows/i.test(a.name)).reduce((s, a) => s + (Number(a.downloads) || 0), 0));
+      setBadge("dl-mac-count", assets.filter((a) => /macOS/i.test(a.name)).reduce((s, a) => s + (Number(a.downloads) || 0), 0));
+      setBadge("dl-linux-count", assets.filter((a) => /Linux/i.test(a.name)).reduce((s, a) => s + (Number(a.downloads) || 0), 0));
+
       const sums = $("checksum-link");
       if (sums) sums.href = `${dl}/SHA256SUMS.txt`;
 

@@ -59,6 +59,31 @@ test("language list uses native autonyms", () => {
   }
 });
 
+test("overlay offers pen, arrow, rectangle and text tools", () => {
+  const html = read("src/overlay.html");
+  for (const tool of ["select", "pen", "arrow", "rect", "text"]) {
+    assert.match(html, new RegExp(`data-tool="${tool}"`), `missing tool ${tool}`);
+  }
+  assert.match(html, /data-tool="rect"[^>]*title="Rectangle \(R\)"/);
+});
+
+test("rectangle tool draws, drags and has an R shortcut", () => {
+  const js = read("src/overlay.js");
+  assert.match(js, /shape\.kind === "rect"/);
+  assert.match(js, /S\.drag = \{ mode: "rect", shape: \{ kind: "rect"/);
+  assert.match(js, /S\.drag\.mode === "rect"/);
+  assert.match(js, /case "r":\s*\n\s*setTool\("rect"\)/);
+  const css = read("src/overlay.css");
+  assert.match(css, /body\.tool-rect/);
+});
+
+test("copy applies the beautify setting like save does", () => {
+  const js = read("src/overlay.js");
+  const copyBlock = js.slice(js.indexOf("async function doCopy"), js.indexOf("async function doSave"));
+  assert.match(copyBlock, /beautify/);
+  assert.match(copyBlock, /copy_image", \{ dataUrl, beautify \}/);
+});
+
 test("translation cover keeps the side panel intact", () => {
   const js = read("src/overlay.js");
   assert.match(js, /function buildCover/);

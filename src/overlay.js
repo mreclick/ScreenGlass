@@ -286,6 +286,15 @@
       }
     } else if (shape.kind === "arrow") {
       drawArrow(ctx, shape.from, shape.to, shape.width);
+    } else if (shape.kind === "rect") {
+      const x = Math.min(shape.from.x, shape.to.x);
+      const y = Math.min(shape.from.y, shape.to.y);
+      const w = Math.abs(shape.to.x - shape.from.x);
+      const h = Math.abs(shape.to.y - shape.from.y);
+      if (w >= 1 && h >= 1) {
+        const pad = shape.width / 2;
+        ctx.strokeRect(x + pad, y + pad, Math.max(0, w - shape.width), Math.max(0, h - shape.width));
+      }
     } else if (shape.kind === "text") {
       ctx.textBaseline = "top";
       ctx.font = `600 ${shape.size}px "Segoe UI", -apple-system, system-ui, sans-serif`;
@@ -448,6 +457,8 @@
       S.drag = { mode: "pen", shape: { kind: "pen", points: [point], color: S.color, width } };
     } else if (S.tool === "arrow") {
       S.drag = { mode: "arrow", shape: { kind: "arrow", from: point, to: point, color: S.color, width } };
+    } else if (S.tool === "rect") {
+      S.drag = { mode: "rect", shape: { kind: "rect", from: point, to: point, color: S.color, width } };
     }
     requestRender();
   });
@@ -479,6 +490,8 @@
       const last = points[points.length - 1];
       if (Math.hypot(point.x - last.x, point.y - last.y) > 1.2 * S.dpr) points.push(point);
     } else if (S.drag.mode === "arrow") {
+      S.drag.shape.to = point;
+    } else if (S.drag.mode === "rect") {
       S.drag.shape.to = point;
     }
 
@@ -941,7 +954,10 @@
     if (exporting()) return;
     try {
       const dataUrl = buildExport(true).toDataURL("image/png");
-      const result = await invoke("copy_image", { dataUrl });
+      // Beautify rounds the corners in the native export path too, so copying
+      // without saving produces the same rounded image as Save.
+      const beautify = S.settings ? S.settings.beautify : false;
+      const result = await invoke("copy_image", { dataUrl, beautify });
       toast(result && result.ok ? "Image copied to clipboard" : "Image sent to clipboard", "ok");
       setTimeout(closeOverlay, 450);
     } catch (err) {
@@ -1675,6 +1691,9 @@
         break;
       case "a":
         setTool("arrow");
+        break;
+      case "r":
+        setTool("rect");
         break;
       case "t":
         setTool("text");

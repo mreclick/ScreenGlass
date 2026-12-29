@@ -268,8 +268,14 @@ pub async fn save_image(
 }
 
 #[tauri::command]
-pub fn copy_image(data_url: String) -> Result<ClipboardCheck, String> {
+pub fn copy_image(
+    state: State<'_, AppState>,
+    data_url: String,
+    beautify: Option<bool>,
+) -> Result<ClipboardCheck, String> {
+    let settings = state.settings.lock().unwrap().clone();
     let image = decode(&data_url)?;
+    let image = beautified(image, beautify.unwrap_or(settings.beautify));
     let (width, height) = image.dimensions();
     clipboard::copy_image(&image)?;
     let back = clipboard::read_image_size();

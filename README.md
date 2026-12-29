@@ -54,7 +54,7 @@ text.
 - **Global hotkey** `Alt + Q` opens the overlay from any application. Any combination works, and
   single keys such as `Print Screen`, `Delete`, `Home` or `F8` can be bound as well.
 - **Full-screen transparent overlay** with region selection, resizable handles and keyboard nudging.
-- **Annotations**: pen, arrow, text, five colours, adjustable stroke width, undo/redo.
+- **Annotations**: pen, arrow, rectangle, text, five colours, adjustable stroke width, undo/redo.
 - **Blur** sensitive parts before saving or sharing.
 - **OCR** of the selected region — Windows.Media.Ocr, Apple Vision or the bundled Tesseract build
   that covers all 13 menu languages offline. The screenshot is never uploaded.

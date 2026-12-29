@@ -4,6 +4,29 @@ All notable changes to ScreenGlass are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.11] - 2026-12-29
+
+### Added
+
+- **Rectangle tool** (`R`) in the capture overlay toolbar. Drag from one corner to the
+  opposite one to draw a rectangle outline over the selected region; it uses the current
+  colour and thickness slider, supports undo/redo and is included in copy, save and share
+  exports just like pen and arrow annotations.
+- Website: download counters from the official GitHub Releases API. The download section
+  shows total downloads across all releases and per-platform download counts for the
+  latest Windows, macOS and Linux builds.
+
+### Fixed
+
+- **Beautify on Copy.** With Beautify enabled, Copy (Ctrl+C) used to put a rectangular
+  image on the clipboard while Save produced rounded corners. The `copy_image` command now
+  applies the same Beautify rounding as Save and Share, so copying without saving gives
+  the same rounded image.
+
+### Changed
+
+- Website feature text mentions the rectangle tool.
+
 ## [0.1.10] - 2026-12-16
 
 ### Fixed

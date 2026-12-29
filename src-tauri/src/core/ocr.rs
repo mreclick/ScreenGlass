@@ -75,11 +75,7 @@ fn line_score(line: &OcrLine) -> usize {
     let script = dominant_script(&line.text);
     let purity = script_purity(&line.text, script);
     let script_matches = script
-        .map(|script| {
-            language_scripts(&line.language)
-                .iter()
-                .any(|known| *known == script)
-        })
+        .map(|script| language_scripts(&line.language).contains(&script))
         .unwrap_or(false);
     let non_latin = matches!(script, Some(script) if script != Script::Latin);
     let engine = base_code(&line.language);
