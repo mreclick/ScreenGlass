@@ -40,6 +40,8 @@ pub struct AppState {
     /// Which panel view to open next (`tray`, `settings`, `hotkey`). Read by the
     /// panel on boot when its window is created on demand.
     pub panel_view: Mutex<String>,
+    /// Cached GitHub update check, refreshed when the menu opens.
+    pub update: Mutex<crate::update::UpdateCheck>,
 }
 
 impl AppState {
@@ -54,6 +56,7 @@ impl AppState {
             panel_generation: AtomicU64::new(0),
             panel_busy: AtomicBool::new(false),
             panel_view: Mutex::new("tray".into()),
+            update: Mutex::new(crate::update::UpdateCheck::default()),
         }
     }
 

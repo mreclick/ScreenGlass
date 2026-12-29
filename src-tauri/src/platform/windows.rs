@@ -117,7 +117,9 @@ pub fn set_autostart(enabled: bool) -> Result<(), String> {
             "/t",
             "REG_SZ",
             "/d",
-            &format!("\"{}\"", exe.display()),
+            // `--tray`: start in the tray, never open a window at login unless
+            // an update is available (handled in the startup code).
+            &format!("\"{}\" --tray", exe.display()),
             "/f",
         ]);
     } else {

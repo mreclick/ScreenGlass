@@ -78,6 +78,8 @@ fn build_menu(app: &AppHandle, settings: &Settings) -> tauri::Result<Menu<tauri:
 
     let quit = MenuItem::with_id(app, "quit", "Quit ScreenGlass", true, None::<&str>)?;
 
+    // No update rows here: an available update is shown as the bottom-left
+    // notification on every capture only.
     Menu::with_items(
         app,
         &[
@@ -135,6 +137,80 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
         .build(app)?;
 
     Ok(())
+}
+
+/// Run the GitHub update check now (blocking until it finishes) and refresh
+/// the tray menu if the answer changed. Returns true when a newer release exists.
+pub async fn check_update_now(app: &AppHandle) -> bool {
+    let should = app
+        .state::<AppState>()
+        .update
+        .lock()
+        .map(|mut c| c.should_refresh())
+        .unwrap_or(false);
+    if !should {
+        return app
+            .state::<AppState>()
+            .update
+            .lock()
+            .map(|c| c.has_update())
+            .unwrap_or(false);
+    }
+    match crate::update::fetch_latest().await {
+        Ok(info) => {
+            let has = info.has_update;
+            if let Ok(mut check) = app.state::<AppState>().update.lock() {
+                check.store(info);
+            }
+            let handle = app.clone();
+            let _ = app.run_on_main_thread(move || rebuild(&handle));
+            has
+        }
+        Err(err) => {
+            log::warn!("update check failed: {err}");
+            if let Ok(mut check) = app.state::<AppState>().update.lock() {
+                check.failed();
+            }
+            false
+        }
+    }
+}
+
+/// Non-blocking refresh used when the menu opens.
+pub fn refresh_update_in_background(app: &AppHandle) {
+    let should = app
+        .state::<AppState>()
+        .update
+        .lock()
+        .map(|mut c| c.should_refresh())
+        .unwrap_or(false);
+    if !should {
+        return;
+    }
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        match crate::update::fetch_latest().await {
+            Ok(info) => {
+                let has = info.has_update;
+                if let Ok(mut check) = app.state::<AppState>().update.lock() {
+                    check.store(info);
+                }
+                // Menu items must be rebuilt on the main thread.
+                let handle = app.clone();
+                let _ = app.run_on_main_thread(move || rebuild(&handle));
+                if has {
+                    // Tell an open panel right away; it also asks on boot.
+                    let _ = app.emit_to(PANEL_LABEL, "update-status", ());
+                }
+            }
+            Err(err) => {
+                log::warn!("update check failed: {err}");
+                if let Ok(mut check) = app.state::<AppState>().update.lock() {
+                    check.failed();
+                }
+            }
+        }
+    });
 }
 
 /// Refresh the native menu after settings changed (language, hotkey, autostart).
@@ -225,6 +301,13 @@ fn ensure_panel(app: &AppHandle) -> Option<WebviewWindow> {
 
 /// Show the panel window anchored to the cursor, clamped to the monitor.
 pub fn show_panel(app: &AppHandle, view: &str) {
+    // Opening the menu refreshes the update status in the background.
+    refresh_update_in_background(app);
+    // Pre-load the update hint so the line at the bottom of the menu is correct
+    // on the first paint instead of appearing a moment later.
+    if let Some(window) = app.get_webview_window(PANEL_LABEL) {
+        let _ = window.emit("update-status", ());
+    }
     let state = app.state::<AppState>();
     *state.panel_view.lock().unwrap_or_else(|e| e.into_inner()) = view.to_string();
     state.panel_generation.fetch_add(1, Ordering::SeqCst);

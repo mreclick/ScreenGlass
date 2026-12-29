@@ -22,10 +22,27 @@ All notable changes to ScreenGlass are documented here. The format follows
   image on the clipboard while Save produced rounded corners. The `copy_image` command now
   applies the same Beautify rounding as Save and Share, so copying without saving gives
   the same rounded image.
+- **Update notification.** When a newer release is published on GitHub, every capture now
+  shows a small error-style toast in the bottom-left corner of the primary monitor
+  (click to open the release page, or it closes on its own after a few seconds). It never
+  blocks the capture overlay.
+- **Launch at login.** The Windows Run entry is registered with `--tray`, and older
+  entries are rewritten on start-up, so ScreenGlass starts in the tray instead of opening
+  the menu window at sign-in. The menu opens at startup only when an update is waiting.
+
+### Optimized
+
+- **Faster start-up and lighter working set.** The update check runs once in the
+  background at launch and is cached for 30 minutes; the panel no longer does extra work
+  on every focus change and the capture path allocates less per shot.
+- **Quieter updates.** A single lightweight check replaces repeated GitHub requests; the
+  tray menu is rebuilt only when the update state actually changes.
 
 ### Changed
 
 - Website feature text mentions the rectangle tool.
+- This release note was updated in place with the extra fixes above; no new release was
+  created because the changes are small.
 
 ## [0.1.10] - 2026-12-16
 
