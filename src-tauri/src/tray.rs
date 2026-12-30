@@ -199,8 +199,8 @@ pub fn refresh_update_in_background(app: &AppHandle) {
                 let handle = app.clone();
                 let _ = app.run_on_main_thread(move || rebuild(&handle));
                 if has {
-                    // Tell an open panel right away; it also asks on boot.
-                    let _ = app.emit_to(PANEL_LABEL, "update-status", ());
+                    // Tell the open panel and the capture overlay right away.
+                    let _ = app.emit("update-status", ());
                 }
             }
             Err(err) => {
@@ -303,11 +303,8 @@ fn ensure_panel(app: &AppHandle) -> Option<WebviewWindow> {
 pub fn show_panel(app: &AppHandle, view: &str) {
     // Opening the menu refreshes the update status in the background.
     refresh_update_in_background(app);
-    // Pre-load the update hint so the line at the bottom of the menu is correct
-    // on the first paint instead of appearing a moment later.
-    if let Some(window) = app.get_webview_window(PANEL_LABEL) {
-        let _ = window.emit("update-status", ());
-    }
+    // Let an open panel or overlay refresh its update hint immediately.
+    let _ = app.emit("update-status", ());
     let state = app.state::<AppState>();
     *state.panel_view.lock().unwrap_or_else(|e| e.into_inner()) = view.to_string();
     state.panel_generation.fetch_add(1, Ordering::SeqCst);

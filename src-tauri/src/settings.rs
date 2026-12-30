@@ -32,7 +32,9 @@ pub struct Settings {
     pub image_format: String,
     /// Add padding / rounded corners / shadow on export.
     pub beautify: bool,
-    /// UI language: `ru` or `en`.
+    /// UI language: one of `en`, `ru`, `uk`, `de`, `fr`, `es`, `it`, `pt`,
+    /// `pl`, `tr`, `zh-cn`, `ja`, `ko`. The internal value `auto` means "not
+    /// chosen yet": on load it is replaced by the system language.
     pub ui_language: String,
     /// Custom save directory (falls back to the Pictures folder).
     pub save_dir: Option<String>,
@@ -57,7 +59,7 @@ impl Default for Settings {
             copy_after_save: false,
             image_format: "png".to_string(),
             beautify: false,
-            ui_language: "ru".to_string(),
+            ui_language: "auto".to_string(),
             save_dir: None,
             panel_on_left_click: true,
             translate_font: "pixel".to_string(),
@@ -76,9 +78,12 @@ impl Settings {
         if self.translate_target.trim().is_empty() {
             self.translate_target = "ru".to_string();
         }
-        if self.ui_language != "en" {
-            self.ui_language = "ru".to_string();
-        }
+        let ui_language = self.ui_language.trim().to_lowercase();
+        self.ui_language = match ui_language.as_str() {
+            "auto" | "en" | "ru" | "uk" | "de" | "fr" | "es" | "it" | "pt" | "pl" | "tr"
+            | "zh-cn" | "ja" | "ko" => ui_language,
+            _ => "auto".to_string(),
+        };
         if self.ocr_language.trim().is_empty() {
             self.ocr_language = "auto".to_string();
         }
@@ -94,6 +99,19 @@ impl Settings {
             "system" | "andy" => font,
             _ => "pixel".to_string(),
         };
+    }
+
+    /// Resolves `auto` (first launch: no language chosen yet) to the system
+    /// language when ScreenGlass translates it, otherwise to English.
+    /// Returns `true` when the stored value changed.
+    pub fn resolve_ui_language(&mut self) -> bool {
+        if self.ui_language != "auto" {
+            return false;
+        }
+        self.ui_language = crate::locale::detect_system_language()
+            .unwrap_or("en")
+            .to_string();
+        true
     }
 }
 
@@ -111,6 +129,11 @@ pub fn load(app: &AppHandle) -> Settings {
         Err(_) => Settings::default(),
     };
     settings.normalize();
+    // First run (or after choosing "Auto"): pick the interface language from
+    // the OS when it is one of ours and remember that choice.
+    if settings.resolve_ui_language() {
+        let _ = save(app, &settings);
+    }
     settings
 }
 
@@ -146,7 +169,7 @@ mod tests {
             hotkey: "   ".into(),
             image_format: "bmp".into(),
             translate_target: "".into(),
-            ui_language: "de".into(),
+            ui_language: "xx".into(),
             ocr_language: "".into(),
             ..Settings::default()
         };
@@ -154,7 +177,7 @@ mod tests {
         assert_eq!(s.hotkey, "Alt+Q");
         assert_eq!(s.image_format, "png");
         assert_eq!(s.translate_target, "ru");
-        assert_eq!(s.ui_language, "ru");
+        assert_eq!(s.ui_language, "auto");
         assert_eq!(s.ocr_language, "auto");
         assert_eq!(s.translate_font, "pixel");
     }
@@ -170,6 +193,36 @@ mod tests {
         s.translate_font = "ANDY".into();
         s.normalize();
         assert_eq!(s.translate_font, "andy");
+    }
+
+    #[test]
+    fn ui_language_accepts_all_translation_languages() {
+        for code in [
+            "auto", "en", "ru", "uk", "de", "fr", "es", "it", "pt", "pl", "tr", "zh-CN", "ja", "ko",
+        ] {
+            let mut s = Settings {
+                ui_language: code.into(),
+                ..Settings::default()
+            };
+            s.normalize();
+            assert_eq!(s.ui_language, code.to_lowercase());
+        }
+    }
+
+    #[test]
+    fn auto_ui_language_resolves_to_a_supported_code() {
+        let mut s = Settings {
+            ui_language: "auto".into(),
+            ..Settings::default()
+        };
+        assert!(s.resolve_ui_language());
+        assert!(
+            ["en", "ru", "uk", "de", "fr", "es", "it", "pt", "pl", "tr", "zh-cn", "ja", "ko"]
+                .contains(&s.ui_language.as_str()),
+            "unexpected language {}",
+            s.ui_language
+        );
+        assert!(!s.resolve_ui_language(), "resolution happens only once");
     }
 
     #[test]

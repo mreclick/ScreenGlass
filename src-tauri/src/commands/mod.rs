@@ -5,7 +5,7 @@ use std::path::PathBuf;
 
 use image::RgbaImage;
 use serde::Serialize;
-use tauri::{AppHandle, Emitter, Manager, State};
+use tauri::{AppHandle, Emitter, State};
 
 use crate::core::{clipboard, drawing, ocr, ocr_web, storage, translation};
 use crate::platform::EnvironmentReport;
@@ -57,23 +57,26 @@ pub fn get_settings(state: State<'_, AppState>) -> Settings {
     state.settings.lock().unwrap().clone()
 }
 
-/// Current update check result; triggers a background check when stale.
+/// Current update check result. When nothing is cached yet (for example the
+/// overlay opened right after launch), waits for one quick GitHub lookup so
+/// the capture pill and the menu line can appear on the first capture.
 #[tauri::command]
-pub fn update_status(app: AppHandle, state: State<'_, AppState>) -> crate::update::UpdateInfo {
+pub async fn update_status(
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> Result<crate::update::UpdateInfo, String> {
     crate::tray::refresh_update_in_background(&app);
-    state
-        .update
-        .lock()
-        .ok()
-        .and_then(|c| c.current())
-        .unwrap_or_else(crate::update::UpdateInfo::empty)
-}
-
-/// Close the bottom-left update notification window.
-#[tauri::command]
-pub fn close_update_notice(app: AppHandle) {
-    if let Some(window) = app.get_webview_window("update-notice") {
-        let _ = window.destroy();
+    if let Some(info) = state.update.lock().ok().and_then(|c| c.current()) {
+        return Ok(info);
+    }
+    match crate::update::fetch_latest().await {
+        Ok(info) => {
+            if let Ok(mut check) = state.update.lock() {
+                check.store(info.clone());
+            }
+            Ok(info)
+        }
+        Err(_) => Ok(crate::update::UpdateInfo::empty()),
     }
 }
 
@@ -86,6 +89,8 @@ pub fn update_settings(
     let current = state.settings.lock().unwrap().clone();
     let mut next = settings;
     next.normalize();
+    // "Auto" follows the system language when ScreenGlass translates it.
+    next.resolve_ui_language();
 
     if next.hotkey != current.hotkey {
         let canonical = shortcuts::validate(&next.hotkey)?;

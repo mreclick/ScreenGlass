@@ -4,6 +4,32 @@ All notable changes to ScreenGlass are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.12] - 2026-12-30
+
+### Added
+
+- **Interface language.** Settings → Application now has an **Interface language** list
+  with 13 languages, each written in its own language: English, Русский, Українська,
+  Deutsch, Français, Español, Italiano, Português, Polski, Türkçe, 中文, 日本語, 한국어.
+  The menu, settings, capture overlay, side panel, toasts and the update notice switch
+  immediately and are remembered in `settings.json`.
+- **First-run language detection.** Until a language is chosen, ScreenGlass detects the
+  system language and selects the matching interface language: Windows uses
+  `GetUserDefaultLocaleName`, macOS reads `AppleLocale` / `AppleLanguages`, Linux checks
+  `LANGUAGE`, `LC_ALL`, `LC_MESSAGES`, `LANG` and `/etc/locale.conf` / `/etc/default/locale`.
+  System languages outside the list fall back to English.
+
+### Fixed
+
+- **Update notification.** The notice now lives inside the capture overlay as a clickable
+  toast in the bottom-left corner, styled like the "Text copied" toast; the separate
+  always-on-top window is gone. It stays at the bottom for the whole capture, never
+  disappears on its own, and other notifications («Text copied» and similar) stack above it
+  instead of pushing it up.
+- The bottom of the menu shows one clickable line about the available update, and the
+  update check waits for a fresh GitHub lookup when nothing is cached yet so the notice
+  appears on the very first capture.
+
 ## [0.1.11] - 2026-12-29
 
 ### Added

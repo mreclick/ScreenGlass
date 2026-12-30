@@ -199,6 +199,25 @@ button { font: inherit; color: inherit; background: none; border: none; cursor: 
 }
 .error-banner svg { flex: 0 0 auto; margin-top: 1px; color: #c93b3b; }
 
+/* Bottom-of-menu update note: one muted clickable line, no extra rows. */
+.update-line {
+  display: block;
+  margin: 0 12px 10px;
+  padding: 8px 11px;
+  border-radius: 10px;
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.35;
+  color: #8d1f1f;
+  background: rgba(217, 56, 56, 0.09);
+  border: 1px solid rgba(217, 56, 56, 0.22);
+  text-align: center;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+.update-line:hover { background: rgba(217, 56, 56, 0.15); }
+.update-line.hidden { display: none; }
+
 /* -------------------------------- menu -------------------------------- */
 .menu { display: flex; flex-direction: column; padding: 2px 6px; }
 

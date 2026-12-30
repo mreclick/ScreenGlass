@@ -59,13 +59,71 @@
   };
 
   // ----------------------------------------------------------------- utils
+  function tr(template, vars) {
+    return window.I18N ? window.I18N.t(template, vars) : template;
+  }
+
+  function applyUiLanguage(code) {
+    if (window.I18N) window.I18N.setLanguage(code || "en");
+  }
+
+  // Update pill lives at the very bottom of the toast stack and stays there
+  // for the whole capture: ordinary toasts are inserted above it.
+  let updateToastEl = null;
+
   function toast(message, kind) {
     const host = $("toasts");
     const el = document.createElement("div");
     el.className = "toast " + (kind || "info");
     el.textContent = message;
-    host.appendChild(el);
+    if (updateToastEl && updateToastEl.parentNode === host) {
+      host.insertBefore(el, updateToastEl);
+    } else {
+      host.appendChild(el);
+    }
     setTimeout(() => el.remove(), kind === "err" ? 6500 : 3800);
+  }
+
+  // Update pill in the bottom-left corner, styled like the "Text copied"
+  // toast. Shown on every capture while a newer GitHub release exists; a
+  // click opens the release page and the pill never disappears by itself.
+  function showUpdateToast(info) {
+    if (!info || !info.has_update || updateToastEl) return;
+    const host = $("toasts");
+    if (!host) return;
+    const el = document.createElement("div");
+    el.className = "toast update-toast";
+    el.title = tr("Open release page");
+    el.innerHTML =
+      '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+      '<path d="M12 4v11"/><path d="m7.5 11 4.5 4.5L16.5 11"/><path d="M5 19.5h14"/></svg>' +
+      '<span></span>';
+    el.querySelector("span").textContent = tr(
+      "Update available: ScreenGlass v{latest} — download",
+      { latest: info.latest }
+    );
+    el.addEventListener("click", () => {
+      const url = info.url || "https://github.com/mreclick/ScreenGlass/releases/latest";
+      invoke("open_url", { url }).catch(() => {});
+    });
+    host.appendChild(el);
+    updateToastEl = el;
+  }
+
+  function removeUpdateToast() {
+    if (updateToastEl) {
+      updateToastEl.remove();
+      updateToastEl = null;
+    }
+  }
+
+  async function refreshUpdateToast() {
+    try {
+      const info = await invoke("update_status");
+      if (info && info.has_update) showUpdateToast(info);
+    } catch (_) {
+      /* update check is optional */
+    }
   }
 
   function roundRectPath(ctx, x, y, w, h, r) {
@@ -186,6 +244,7 @@
     } catch (_) {
       S.settings = null;
     }
+    applyUiLanguage(S.settings && S.settings.ui_language);
     let payload = await invoke("get_capture_payload");
     if (!payload && !isTauri && window.SG.mockScreenshot) {
       // Browser preview: paint the mock desktop so the overlay and the
@@ -208,9 +267,14 @@
     listen("settings-changed", (settings) => {
       if (!settings) return;
       S.settings = settings;
+      applyUiLanguage(settings.ui_language);
       syncLanguageLabel();
     });
+    listen("update-status", refreshUpdateToast);
     buildLanguageMenu();
+    // Each capture starts a fresh overlay page: show the update pill when a
+    // newer release is already known (the check runs at app start / panel open).
+    refreshUpdateToast();
   }
 
   // ---------------------------------------------------------------- render
@@ -958,7 +1022,7 @@
       // without saving produces the same rounded image as Save.
       const beautify = S.settings ? S.settings.beautify : false;
       const result = await invoke("copy_image", { dataUrl, beautify });
-      toast(result && result.ok ? "Image copied to clipboard" : "Image sent to clipboard", "ok");
+      toast(tr(result && result.ok ? "Image copied to clipboard" : "Image sent to clipboard"), "ok");
       setTimeout(closeOverlay, 450);
     } catch (err) {
       toast(String(err), "err");
@@ -973,7 +1037,7 @@
       const dataUrl = buildExport(true).toDataURL("image/png");
       const beautify = S.settings ? S.settings.beautify : false;
       const result = await invoke("save_image", { dataUrl, beautify });
-      toast(`Saved: ${result.path}`, "ok");
+      toast(tr("Saved: {path}", { path: result.path }), "ok");
       setTimeout(closeOverlay, 600);
     } catch (err) {
       toast(String(err), "err");
@@ -988,7 +1052,7 @@
       const dataUrl = buildExport(true).toDataURL("image/png");
       const beautify = S.settings ? S.settings.beautify : false;
       const path = await invoke("share_image", { dataUrl, beautify });
-      toast(`Ready to share: ${path}`, "ok");
+      toast(tr("Ready to share: {path}", { path }), "ok");
     } catch (err) {
       toast(String(err), "err");
     } finally {
@@ -1357,7 +1421,7 @@
       const saved = await invoke("set_translation_language", { language: code });
       if (saved) S.settings = saved;
       syncLanguageLabel();
-      toast("Translate to: " + label, "ok");
+      toast(tr("Translate to: {label}", { label }), "ok");
     } catch (err) {
       toast(String(err), "err");
       return;
@@ -1410,17 +1474,24 @@
         applyTextLang($("translation-text"), result.target_language);
         applyTranslateFont($("translation-text"));
         $("translation-text").textContent = result.text;
-        $("panel-badge").textContent = "OCR + translation";
-        $("panel-meta").textContent = `${result.duration_ms} ms · ${result.source_language} → ${result.target_language}`;
+        $("panel-badge").textContent = tr("OCR + translation");
+        $("panel-meta").textContent = tr("{ms} ms · {from} → {to}", {
+          ms: result.duration_ms,
+          from: result.source_language,
+          to: result.target_language,
+        });
         if (result.skipped > 0) {
           const count = result.skipped;
           const warn = $("translation-warn");
           if (warn) {
-            warn.textContent = `Language not supported — ${count} line${count === 1 ? "" : "s"} left unchanged.`;
+            warn.textContent = tr(
+              "Language not supported — {count} lines left unchanged.",
+              { count }
+            );
             warn.classList.remove("hidden");
           }
           toast(
-            `Language not supported: ${count} line${count === 1 ? "" : "s"} left unchanged`,
+            tr("Language not supported: {count} lines left unchanged", { count }),
             "err"
           );
         } else if ($("translation-warn")) {
@@ -1444,8 +1515,12 @@
         applyTextLang($("translation-text"), result.target_language);
         applyTranslateFont($("translation-text"));
         $("translation-text").textContent = result.text;
-        $("panel-badge").textContent = "OCR + translation";
-        $("panel-meta").textContent = `${result.duration_ms} ms · ${result.source_language} → ${result.target_language}`;
+        $("panel-badge").textContent = tr("OCR + translation");
+        $("panel-meta").textContent = tr("{ms} ms · {from} → {to}", {
+          ms: result.duration_ms,
+          from: result.source_language,
+          to: result.target_language,
+        });
         await buildCover(result.text, undefined, result.target_language);
       }
     } catch (err) {
@@ -1462,9 +1537,14 @@
     closeLanguageMenu();
     $("side-panel").classList.remove("hidden");
     applyTextLang($("ocr-text"), result.language);
-    $("ocr-text").textContent = result.text || "No text found";
+    $("ocr-text").textContent = result.text || tr("No text found");
     $("panel-badge").textContent = "OCR";
-    $("panel-meta").textContent = `${result.engine} · ${result.lines} lines · ${result.language || "auto"} · ${result.duration_ms} ms`;
+    $("panel-meta").textContent = tr("{engine} · {lines} lines · {language} · {ms} ms", {
+      engine: result.engine,
+      lines: result.lines,
+      language: result.language || "auto",
+      ms: result.duration_ms,
+    });
     $("translation").classList.add("hidden");
     $("translation-text").textContent = "—";
     invalidateCover();

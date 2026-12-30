@@ -41,10 +41,6 @@ pub fn open(app: &AppHandle) {
             return;
         }
 
-        // Show the update notification on every capture when a newer release
-        // exists (it stays out of the way in the bottom-left corner).
-        crate::notify_update(&app);
-
         tray::hide_panel(&app);
 
         match crate::core::capture::capture_virtual_desktop_async().await {

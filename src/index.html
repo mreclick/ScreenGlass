@@ -87,6 +87,7 @@
         <span class="footer-dot"></span>
         <span id="footer-platform">&mdash;</span>
       </footer>
+      <button class="update-line hidden" id="update-line" type="button" title="Открыть страницу релиза"></button>
     </section>
 
     <!-- ========================== SETTINGS VIEW ========================== -->
@@ -211,6 +212,14 @@
           <p class="section-title">Application</p>
           <div class="card">
             <label class="field">
+              <span>Interface language</span>
+              <select id="select-ui-language">
+                <option value="en">English</option>
+                <option value="ru">Русский</option>
+                <option value="es">Español</option>
+              </select>
+            </label>
+            <label class="field">
               <span>Launch at login</span>
               <span class="switch" id="switch-autostart" role="switch"><span class="knob"></span></span>
             </label>
@@ -292,6 +301,7 @@
     </section>
   </main>
 
+  <script src="i18n.js"></script>
   <script src="bridge.js"></script>
   <script src="panel.js"></script>
 </body>

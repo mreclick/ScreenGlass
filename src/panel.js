@@ -29,6 +29,7 @@
   ];
 
   const $ = (id) => document.getElementById(id);
+  const tr = (template, vars) => (window.I18N ? window.I18N.t(template, vars) : template);
   const state = { settings: null, app: null, env: null, candidate: null, recording: false };
   // Filled from the backend: language packs that are actually installed on this
   // machine. Empty in a plain browser (design preview).
@@ -104,12 +105,13 @@
       // usable with the fallback list until they land.
       loadOcrLanguages(settings.ocr_language);
     } catch (err) {
-      showError("Could not load settings: " + err);
+      showError(tr("Could not load settings: {error}", { error: err }));
     }
   }
 
   function applySettings(settings, app) {
     state.settings = settings;
+    applyUiLanguage(settings.ui_language);
     const hotkey = prettyHotkey(settings.hotkey);
     $("hotkey-hint").textContent = hotkey;
     $("settings-hotkey").textContent = hotkey;
@@ -139,6 +141,50 @@
       setStatus("Running");
     }
     loadSaveDir();
+  }
+
+  // -------------------------------------------------------------- ui language
+  // Every interface language matches one of the translation languages. The
+  // language is picked from the system on first run by the backend; the
+  // dropdown only lists real languages.
+  const UI_LANGUAGES = LANGUAGES;
+
+  function normalizeUiLanguage(code) {
+    const want = String(code || "").toLowerCase();
+    const found = UI_LANGUAGES.find(([c]) => c.toLowerCase() === want);
+    return found ? found[0].toLowerCase() : "en";
+  }
+
+  function applyUiLanguage(code) {
+    const lang = normalizeUiLanguage(code);
+    if (window.I18N) window.I18N.setLanguage(lang);
+    const select = $("select-ui-language");
+    if (select) {
+      const match = Array.from(select.options).find(
+        (option) => option.value.toLowerCase() === lang
+      );
+      select.value = match ? match.value : "en";
+    }
+  }
+
+  const uiLanguageSelect = $("select-ui-language");
+  if (uiLanguageSelect) {
+    uiLanguageSelect.innerHTML = "";
+    UI_LANGUAGES.forEach(([code, label]) => {
+      const option = document.createElement("option");
+      option.value = code;
+      option.textContent = label;
+      uiLanguageSelect.appendChild(option);
+    });
+    uiLanguageSelect.addEventListener("change", async (event) => {
+      const next = event.target.value;
+      applyUiLanguage(next);
+      try {
+        await patchSettings({ ui_language: next.toLowerCase() });
+      } catch (err) {
+        toast(String(err), "err");
+      }
+    });
   }
 
   // ---------------------------------------------------------------- OCR langs
@@ -308,14 +354,14 @@
   // for every later screenshot. "Default" clears it back to Pictures/ScreenGlass.
   async function chooseSaveFolder() {
     if (!isTauri || typeof pickFolder !== "function") {
-      toast("Folder selection is only available in the desktop app", "info");
+      toast(tr("Folder selection is only available in the desktop app"), "info");
       return;
     }
     try {
       const dir = await pickFolder("Choose where ScreenGlass saves screenshots");
       if (!dir) return;
       const ok = await patchSettings({ save_dir: dir });
-      if (ok) toast("Screenshots folder updated", "ok");
+      if (ok) toast(tr("Screenshots folder updated"), "ok");
     } catch (err) {
       toast(String(err), "err");
     }
@@ -365,7 +411,7 @@
       const saved = await invoke("set_autostart", { enabled: next });
       state.settings = saved;
       applySettings(saved, state.app);
-      toast(next ? "Autostart enabled" : "Autostart disabled", "ok");
+      toast(tr(next ? "Autostart enabled" : "Autostart disabled"), "ok");
     } catch (err) {
       showError(String(err));
     }
@@ -376,7 +422,7 @@
       const saved = await invoke("set_autostart", { enabled: next });
       state.settings = saved;
       applySettings(saved, state.app);
-      toast(next ? "Autostart enabled" : "Autostart disabled", "ok");
+      toast(tr(next ? "Autostart enabled" : "Autostart disabled"), "ok");
     } catch (err) {
       setSwitch($("switch-autostart"), !next);
       toast(String(err), "err");
@@ -410,7 +456,7 @@
   if ($("btn-folder-default")) {
     $("btn-folder-default").addEventListener("click", async () => {
       const ok = await patchSettings({ save_dir: null });
-      if (ok) toast("Screenshots go to the default folder", "ok");
+      if (ok) toast(tr("Screenshots go to the default folder"), "ok");
     });
   }
 
@@ -431,7 +477,7 @@
       const saved = await invoke("set_translation_language", { language: e.target.value });
       state.settings = saved;
       applySettings(saved, state.app);
-      toast("Translation language: " + languageLabel(e.target.value), "ok");
+      toast(tr("Translation language: {label}", { label: languageLabel(e.target.value) }), "ok");
     } catch (err) {
       toast(String(err), "err");
     }
@@ -530,9 +576,10 @@
     state.candidate = null;
     recorder.classList.add("recording");
     recorder.classList.remove("ready", "error");
-    recorderLabel.textContent = "Press a key or combination…";
-    hotkeyMessage.textContent =
-      "Alt/Ctrl/Shift/Super + key, or a single key such as Print Screen, Delete or F8.";
+    recorderLabel.textContent = tr("Press a key or combination…");
+    hotkeyMessage.textContent = tr(
+      "Alt/Ctrl/Shift/Super + key, or a single key such as Print Screen, Delete or F8."
+    );
     saveHotkeyBtn.disabled = true;
     recorder.focus();
   }
@@ -552,8 +599,9 @@
     if (mods.length === 0 && !SINGLE_KEYS.has(key)) {
       recorder.classList.add("error");
       recorderLabel.textContent = key;
-      hotkeyMessage.textContent =
-        "Letters and digits need a modifier. Single keys work for F1–F24, Delete, Insert, Home, End, Page Up/Down, Print Screen, Scroll Lock, Pause, arrows and media keys — the key is then captured system-wide.";
+      hotkeyMessage.textContent = tr(
+        "Letters and digits need a modifier. Single keys work for F1–F24, Delete, Insert, Home, End, Page Up/Down, Print Screen, Scroll Lock, Pause, arrows and media keys — the key is then captured system-wide."
+      );
       saveHotkeyBtn.disabled = true;
       state.candidate = null;
       return;
@@ -563,7 +611,7 @@
     recorder.classList.remove("error");
     recorder.classList.add("ready");
     recorderLabel.textContent = prettyHotkey(state.candidate);
-    hotkeyMessage.textContent = "Press Save to apply the shortcut.";
+    hotkeyMessage.textContent = tr("Press Save to apply the shortcut.");
     saveHotkeyBtn.disabled = false;
   }
 
@@ -620,7 +668,7 @@
       recorder.classList.remove("recording", "ready");
       saveHotkeyBtn.disabled = true;
       applySettings(saved, state.app);
-      toast("Hotkey: " + prettyHotkey(saved.hotkey), "ok");
+      toast(tr("Hotkey: {hotkey}", { hotkey: prettyHotkey(saved.hotkey) }), "ok");
       setView("tray");
     } catch (err) {
       recorder.classList.add("error");
@@ -649,7 +697,7 @@
           state.settings = saved;
           applySettings(saved, state.app);
           renderLanguages();
-          toast("Translate to: " + label, "ok");
+          toast(tr("Translate to: {label}", { label }), "ok");
         } catch (err) {
           toast(String(err), "err");
         }
@@ -688,7 +736,7 @@
           state.settings = saved;
           applySettings(saved, state.app);
           renderProviders();
-          toast("Translation service: " + label, "ok");
+          toast(tr("Translation service: {label}", { label }), "ok");
         } catch (err) {
           toast(String(err), "err");
         }
@@ -717,7 +765,7 @@
       const provider = state.settings ? state.settings.translate_provider || "google" : "google";
       const apiKey = $("provider-key").value.trim();
       if (!apiKey) {
-        toast("Paste an API key first", "err");
+        toast(tr("Paste an API key first"), "err");
         return;
       }
       try {
@@ -725,7 +773,7 @@
         state.settings = saved;
         applySettings(saved, state.app);
         renderProviders();
-        toast("API key saved", "ok");
+        toast(tr("API key saved"), "ok");
       } catch (err) {
         toast(String(err), "err");
       }
@@ -758,7 +806,7 @@
       else setStatus("Running");
       if (!env.permissions.granted) showError(env.permissions.hint || "No screen access");
     } catch (err) {
-      $("env-note").textContent = "Could not read system state: " + err;
+      $("env-note").textContent = tr("Could not read system state: {error}", { error: err });
     }
   }
 
@@ -766,7 +814,7 @@
   $("btn-permission").addEventListener("click", async () => {
     try {
       await invoke("request_screen_permission");
-      toast("Permission request sent. Restart the app if the system asks for it.", "ok");
+      toast(tr("Permission request sent. Restart the app if the system asks for it."), "ok");
       setTimeout(refreshEnvironment, 800);
     } catch (err) {
       toast(String(err), "err");
@@ -779,14 +827,50 @@
   );
 
   // ---------------------------------------------------------------- events
+  // Bottom-of-menu update note: "Вышло обновление ScreenGlass vX" (click opens
+  // the release page). It is a single quiet line, not a menu row.
+  let updateInfo = null;
+  function applyUpdateStatus(info) {
+    const row = $("update-line");
+    if (!row) return;
+    if (info && info.has_update && info.latest) {
+      updateInfo = info;
+      row.textContent = tr("Update available: ScreenGlass v{latest}", { latest: info.latest });
+      row.classList.remove("hidden");
+    } else {
+      updateInfo = null;
+      row.classList.add("hidden");
+    }
+  }
+
+  async function loadUpdateStatus() {
+    if (!isTauri) return;
+    try {
+      applyUpdateStatus(await invoke("update_status"));
+    } catch (_) {
+      /* keep the note hidden when the check is unavailable */
+    }
+  }
+
+  const updateLine = $("update-line");
+  if (updateLine) {
+    updateLine.addEventListener("click", () => {
+      if (!updateInfo) return;
+      const url = updateInfo.url || "https://github.com/mreclick/ScreenGlass/releases/latest";
+      invoke("open_url", { url }).catch(() => {});
+    });
+  }
+
   listen("panel:view", (view) => setView(view || "tray"));
   listen("settings-changed", (settings) => applySettings(settings, state.app));
   listen("capture-error", (message) => showError(String(message)));
+  listen("update-status", () => loadUpdateStatus());
 
   // Lightweight refresh whenever the panel gets focus again.
   window.addEventListener("focus", () => {
     if (!$("view-settings").classList.contains("hidden")) refreshEnvironment();
     loadSettings();
+    loadUpdateStatus();
   });
 
   document.addEventListener("keydown", (event) => {
@@ -807,6 +891,7 @@
     })
     .catch(() => {});
   loadSettings();
+  loadUpdateStatus();
   if (!isTauri) {
     setStatus("Preview");
     $("footer-platform").textContent = "Browser preview";
