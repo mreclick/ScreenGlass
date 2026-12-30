@@ -381,18 +381,85 @@
   });
 
   /* -------------------------------------------------------------- release */
+  const REPO = "mreclick/ScreenGlass";
   const FALLBACK_HASH =
-    "47865df05c9c09f8a8c00579b96a9ce318b1643dfb1b036649bdcccd32e33299";
+    "77d89717fb3ac3ae3d47de81771d820a41e0f7b83b1bec96c2936f17059f0e9c";
 
   function assetByName(assets, pattern) {
     return (assets || []).find((a) => pattern.test(a.name));
   }
 
+  // Counters straight from GitHub when the site API is unreachable or its
+  // cached copy has no numbers (for example when its anonymous GitHub limit
+  // is exhausted). api.github.com allows browser CORS and each visitor gets
+  // their own hourly limit.
+  async function loadReleaseFromGithub() {
+    const headers = { Accept: "application/vnd.github+json" };
+    const [latestRes, allRes] = await Promise.all([
+      fetch(`https://api.github.com/repos/${REPO}/releases/latest`, { headers }),
+      fetch(`https://api.github.com/repos/${REPO}/releases?per_page=100`, { headers }).catch(
+        () => null
+      ),
+    ]);
+    if (!latestRes.ok) throw new Error(`GitHub release lookup failed (${latestRes.status})`);
+    const rel = await latestRes.json();
+    const tag = rel.tag_name || "";
+    const version = tag.replace(/^v/i, "");
+    if (!version) throw new Error("GitHub returned no release tag");
+    const assets = (rel.assets || []).map((asset) => ({
+      name: asset.name,
+      url: asset.browser_download_url,
+      size: asset.size,
+      downloads: Number(asset.download_count) || 0,
+    }));
+    let totalDownloads = assets.reduce((s, a) => s + a.downloads, 0);
+    if (allRes && allRes.ok) {
+      const all = await allRes.json();
+      if (Array.isArray(all)) {
+        let sum = 0;
+        for (const r of all) {
+          for (const asset of r.assets || []) sum += Number(asset.download_count) || 0;
+        }
+        if (sum > 0) totalDownloads = sum;
+      }
+    }
+    return {
+      tag,
+      version,
+      name: rel.name || tag,
+      publishedAt: rel.published_at || null,
+      htmlUrl: rel.html_url || `https://github.com/${REPO}/releases/latest`,
+      windowsHash: "",
+      assets,
+      totalDownloads,
+    };
+  }
+
   async function loadRelease() {
-    if (!CAN_API) return;
+    let apiRel = null;
+    if (CAN_API) {
+      try {
+        apiRel = await api("/api/release");
+      } catch (_) {
+        apiRel = null;
+      }
+    }
+    const apiHasCounts =
+      apiRel &&
+      Number(apiRel.totalDownloads) > 0 &&
+      (apiRel.assets || []).some((a) => Number(a.downloads) > 0);
+    let rel = apiRel;
+    if (!apiRel || !apiRel.version || !apiHasCounts) {
+      try {
+        const direct = await loadReleaseFromGithub();
+        if (apiRel && apiRel.windowsHash) direct.windowsHash = apiRel.windowsHash;
+        rel = direct;
+      } catch (_) {
+        rel = apiRel;
+      }
+    }
+    if (!rel || !rel.version) return;
     try {
-      const rel = await api("/api/release");
-      if (!rel || !rel.version) return;
       const version = `v${rel.version}`;
       $("hero-version").textContent = version;
       $("release-version").textContent = version;

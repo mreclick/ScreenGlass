@@ -18,7 +18,7 @@
 
 const SESSION_TTL_MS = 14 * 24 * 60 * 60 * 1000;
 const OAUTH_STATE_TTL_MS = 10 * 60 * 1000;
-const RELEASE_TTL_MS = 10 * 60 * 1000;
+const RELEASE_TTL_MS = 30 * 60 * 1000;
 const MAX_BODY = 24 * 1024;
 const DEFAULT_SITE_URL = "https://mreclick.github.io/ScreenGlass/";
 const DEFAULT_ALLOWED_ORIGINS = "https://mreclick.github.io";
@@ -279,8 +279,11 @@ async function fetchRelease(env) {
   }));
 
   // Total downloads across every published release (GitHub asset counters).
-  let totalDownloads = 0;
-  let releaseCount = 0;
+  // When the releases list cannot be fetched (anonymous GitHub rate limit),
+  // keep the totals from the previous good answer instead of caching zeroes.
+  const previous = releaseCache.data || {};
+  let totalDownloads = Number(previous.totalDownloads) || 0;
+  let releaseCount = Number(previous.releaseCount) || 0;
   try {
     const allRes = await fetch(
       "https://api.github.com/repos/mreclick/ScreenGlass/releases?per_page=100",
@@ -290,13 +293,15 @@ async function fetchRelease(env) {
       const all = await allRes.json();
       if (Array.isArray(all)) {
         releaseCount = all.length;
+        let sum = 0;
         for (const r of all) {
-          for (const asset of r.assets || []) totalDownloads += Number(asset.download_count) || 0;
+          for (const asset of r.assets || []) sum += Number(asset.download_count) || 0;
         }
+        totalDownloads = sum;
       }
     }
   } catch (_) {
-    /* counter stays 0; front-end hides the badge */
+    /* keep the previous totals; the front-end also falls back to GitHub */
   }
 
   let windowsHash = "";
