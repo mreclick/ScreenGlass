@@ -950,6 +950,33 @@
       }
     }
     if (afterAuth) {
+      // If another page on this GitHub Pages origin initiated sign-in, hand
+      // the result back to it (after storing the shared token above).
+      let returnTo = "";
+      try {
+        returnTo = sessionStorage.getItem("sg_return_to") || "";
+        sessionStorage.removeItem("sg_return_to");
+      } catch (_) {
+        /* ignore */
+      }
+      if (returnTo) {
+        try {
+          const target = new URL(returnTo, window.location.origin);
+          if (target.origin === window.location.origin && target.pathname.indexOf("/mybio/") === 0) {
+            if (afterAuth.kind === "ok") {
+              target.searchParams.set("auth", "ok");
+            } else {
+              target.searchParams.set("auth", "error");
+              target.searchParams.set("reason", String(afterAuth.message || "Sign-in failed").replace(/^GitHub sign-in failed:\s*/i, ""));
+            }
+            target.hash = "contact";
+            window.location.replace(target.toString());
+            return;
+          }
+        } catch (_) {
+          /* ignore an invalid return URL */
+        }
+      }
       params.delete("auth");
       params.delete("reason");
       params.delete("token");
