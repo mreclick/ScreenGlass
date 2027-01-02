@@ -84,6 +84,18 @@ test("copy applies the beautify setting like save does", () => {
   assert.match(copyBlock, /copy_image", \{ dataUrl, beautify \}/);
 });
 
+test("Enter in the text editor commits the label without starting OCR", () => {
+  const js = read("src/overlay.js");
+  const inputStart = js.indexOf('$("text-input").addEventListener("keydown"');
+  const inputBlock = js.slice(inputStart, js.indexOf('$("text-input").addEventListener("blur"'));
+  assert.ok(inputStart >= 0);
+  assert.match(inputBlock, /event\.stopPropagation\(\)/);
+  // OCR must not keep the shared export lock, otherwise Copy is silently dropped.
+  const ocrBlock = js.slice(js.indexOf("async function doOcr"), js.indexOf("async function doTranslate"));
+  assert.doesNotMatch(ocrBlock, /S\.busy = false/);
+  assert.match(ocrBlock, /if \(S\.busy\) return;/);
+});
+
 test("translation cover keeps the side panel intact", () => {
   const js = read("src/overlay.js");
   assert.match(js, /function buildCover/);

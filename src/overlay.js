@@ -702,6 +702,9 @@
   $("text-input").addEventListener("keydown", (event) => {
     if (event.key === "Enter" && !event.shiftKey) {
       event.preventDefault();
+      // Keep the window-level Enter shortcut (recognise text) from firing
+      // once the editor is closed: the event would still bubble up to it.
+      event.stopPropagation();
       commitText();
     } else if (event.key === "Escape") {
       event.preventDefault();
@@ -1269,7 +1272,9 @@
   }
 
   async function doOcr(autoTranslate) {
-    if (exporting()) return;
+    // OCR must not hold the export lock: Copy/Save/Share have to stay usable
+    // while a recognition is still running in the background.
+    if (S.busy) return;
     if (autoTranslate) S.autoTranslate = true;
     if (!S.selection) return;
     if (S.ocrBusy) {
@@ -1333,7 +1338,6 @@
       toast(String(err), "err");
     } finally {
       S.ocrBusy = false;
-      S.busy = false;
     }
   }
 
@@ -1731,6 +1735,8 @@
     }
 
     if (S.editing) return;
+    const field = event.target && event.target.tagName;
+    if (field === "TEXTAREA" || field === "INPUT" || field === "SELECT") return;
 
     const mod = event.ctrlKey || event.metaKey;
     if (mod && event.key.toLowerCase() === "z") {
